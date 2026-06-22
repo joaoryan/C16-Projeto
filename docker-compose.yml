@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "${DB_PORT:-35}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dietquest}
+      POSTGRES_USER: ${POSTGRES_USER:-dietquest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dietquest}
+    volumes:
+      - dietquest_postgres_data:/var/lib/postgresql/data
+      - dietquest_postgres_socket:/var/run/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dietquest} -d ${POSTGRES_DB:-dietquest}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  db-bootstrap:
+    image: postgres:16-alpine
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - |
+        psql -h /var/run/postgresql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" \
+          --set=db_user="$$POSTGRES_USER" \
+          --set=db_password="$$POSTGRES_PASSWORD" \
+          --file=/bootstrap/sync-password.sql
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dietquest}
+      POSTGRES_USER: ${POSTGRES_USER:-dietquest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dietquest}
+    volumes:
+      - dietquest_postgres_socket:/var/run/postgresql
+      - ./database/sync-password.sql:/bootstrap/sync-password.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dietquest}:${POSTGRES_PASSWORD:-dietquest}@db:5432/${POSTGRES_DB:-dietquest}
+      SECRET_KEY: ${SECRET_KEY:-development-only-change-me}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      MEALDB_BASE_URL: https://www.themealdb.com/api/json/v1/1
+    depends_on:
+      db-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "${APP_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dietquest_postgres_data:
+  dietquest_postgres_socket:
