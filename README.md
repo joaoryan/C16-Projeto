@@ -43,7 +43,7 @@ O `docker compose up` cria automaticamente o container PostgreSQL, o banco `diet
 - `meal_foods`;
 - `meal_checkins`.
 
-Não é necessário executar arquivos SQL manualmente. Na máquina, o PostgreSQL fica disponível em **`localhost:35`**. Dentro da rede Docker, o backend usa `db:5432`, que é a porta interna padrão do PostgreSQL.
+Não é necessário executar arquivos SQL manualmente. Na máquina, o PostgreSQL fica disponível em **`localhost:5435`**. Dentro da rede Docker, o backend usa `db:5432`, que é a porta interna padrão do PostgreSQL.
 
 No `docker compose ps -a`, `db-bootstrap` deve aparecer como `Exited (0)`. Isso é esperado: ele executa a sincronização uma vez, termina com sucesso e libera a inicialização do backend.
 
@@ -61,7 +61,7 @@ Depois que os três serviços estiverem saudáveis, acesse:
 
 - aplicação: http://localhost:3000
 - documentação Swagger: http://localhost:3000/api/docs;
-- PostgreSQL para DBeaver/pgAdmin: `localhost`, porta `35`, banco `dietquest`;
+- PostgreSQL para DBeaver/pgAdmin: `localhost`, porta `5435`, banco `dietquest`;
 - verificação do backend dentro da rede: `docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health').read())"`.
 
 Um tutorial passo a passo, incluindo teste do banco e fluxo sugerido da aplicação, está em [`TUTORIAL_EXECUCAO.md`](TUTORIAL_EXECUCAO.md).
@@ -82,7 +82,7 @@ docker compose down -v
 
 ## Execução local para desenvolvimento
 
-O banco pode continuar no Docker pela porta `35` ou você pode usar outro PostgreSQL e configurar `DATABASE_URL`.
+O banco pode continuar no Docker pela porta `5435` ou você pode usar outro PostgreSQL e configurar `DATABASE_URL`.
 
 Backend:
 
@@ -91,7 +91,7 @@ cd dietquest/backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-export DATABASE_URL='postgresql://dietquest:dietquest@localhost:35/dietquest'
+export DATABASE_URL='postgresql://dietquest:dietquest@localhost:5435/dietquest'
 export SECRET_KEY='uma-chave-local'
 uvicorn app.main:app --reload
 ```
@@ -147,8 +147,6 @@ users 1 ─────── N diets 1 ─────── N meals
 - **N para M obrigatório:** uma refeição possui vários alimentos e um alimento pode aparecer em várias refeições. `meal_foods` materializa a relação e armazena quantidade e unidade.
 - `meal_checkins` possui restrição única para `(user_id, meal_id, completed_on)`, impedindo XP duplicado no mesmo dia.
 - exclusões em cascata evitam refeições e check-ins órfãos.
-
-As tabelas são criadas pelo SQLAlchemy na inicialização da API. Em um produto em produção, a evolução do esquema deve ser feita por migrações (por exemplo, Alembic).
 
 ## Telas do frontend
 
